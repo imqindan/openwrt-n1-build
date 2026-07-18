@@ -93,7 +93,7 @@ jobs:
         if: env.COMPILE_STATUS == 'success'
         uses: ophub/amlogic-s9xxx-openwrt@main
         with:
-          openwrt_path: openwrt/bin/targets/*/*/*.tar.gz
+          openwrt_path: /workdir/openwrt/bin/targets/armsr/armv8/
           openwrt_board: s905d
           openwrt_kernel: 6.6.y
           auto_kernel: true
@@ -113,6 +113,6 @@ jobs:
             - 加速：BBR + Flow Offloading + irqbalance
             - 默认IP：192.168.2.254
             - 默认密码：password
-          artifacts: ${{ env.FIRMWARE }}/*
+          artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
           allowUpdates: true
           token: ${{ secrets.GITHUB_TOKEN }}
