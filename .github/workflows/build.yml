@@ -76,14 +76,14 @@ jobs:
           echo "COMPILE_STATUS=success" >> $GITHUB_ENV
 
       - name: Organize files
-        if: env.COMPILE_STATUS == success
+        if: env.COMPILE_STATUS == 'success'
         run: |
           cd openwrt/bin/targets/*/*
           rm -rf packages
           echo "FIRMWARE=$PWD" >> $GITHUB_ENV
 
       - name: Package with ophub
-        if: env.COMPILE_STATUS == success
+        if: env.COMPILE_STATUS == 'success'
         uses: ophub/amlogic-s9xxx-openwrt@main
         with:
           openwrt_path: openwrt/bin/targets/*/*/*.tar.gz
@@ -93,7 +93,7 @@ jobs:
           kernel_repo: ophub/kernel
 
       - name: Upload firmware to release
-        if: env.COMPILE_STATUS == success
+        if: env.COMPILE_STATUS == 'success'
         uses: ncipollo/release-action@v1
         with:
           tag: v${{ github.run_number }}
@@ -106,6 +106,6 @@ jobs:
             - 加速：BBR + Flow Offloading + irqbalance
             - 默认IP：192.168.2.254
             - 默认密码：password
-          artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
+          artifacts: ${{ env.FIRMWARE }}/*
           allowUpdates: true
           token: ${{ secrets.GITHUB_TOKEN }}
