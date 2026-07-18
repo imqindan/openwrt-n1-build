@@ -55,11 +55,13 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Install Argon theme
+      - name: Install extra packages (Argon + OpenClash)
         run: |
           cd openwrt
           git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
           git clone --depth 1 https://github.com/jerrykuku/luci-app-argon-config.git package/luci-app-argon-config
+          git clone --depth 1 -b master https://github.com/vernesong/OpenClash.git /tmp/openclash
+          cp -r /tmp/openclash/luci-app-openclash package/luci-app-openclash
 
       - name: Load custom configuration
         run: |
