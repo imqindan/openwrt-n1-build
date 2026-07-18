@@ -1,0 +1,111 @@
+name: Build OpenWrt for N1 (ImmortalWrt + Argon Theme)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".config"
+      - "feeds.conf.default"
+      - "files/**"
+      - ".github/workflows/build.yml"
+
+env:
+  REPO_URL: https://github.com/immortalwrt/immortalwrt
+  REPO_BRANCH: master
+  FEEDS_CONF: feeds.conf.default
+  CONFIG_FILE: .config
+  UPLOAD_RELEASE: true
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialization environment
+        run: |
+          sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib \
+            git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libreadline-dev libssl-dev libtool lrzsz \
+            mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools \
+            libpython3-dev qemu-utils rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip \
+            vim wget xmlto xxd zlib1g-dev
+          sudo timedatectl set-timezone "$TZ"
+          sudo mkdir -p /workdir
+          sudo chown $USER:$GROUPS /workdir
+
+      - name: Clone source code
+        working-directory: /workdir
+        run: |
+          git clone --depth 1 $REPO_URL -b $REPO_BRANCH openwrt
+          ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
+
+      - name: Load custom feeds
+        run: |
+          cp $GITHUB_WORKSPACE/feeds.conf.default openwrt/feeds.conf.default
+
+      - name: Update & Install feeds
+        run: |
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Load custom configuration
+        run: |
+          cp $GITHUB_WORKSPACE/.config openwrt/.config
+          [ -d "$GITHUB_WORKSPACE/files" ] && cp -r $GITHUB_WORKSPACE/files openwrt/files
+          cd openwrt
+          make defconfig
+
+      - name: Download packages
+        run: |
+          cd openwrt
+          make download -j8
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile firmware
+        run: |
+          cd openwrt
+          make -j$(nproc) || make -j1 V=s
+          echo "COMPILE_STATUS=success" >> $GITHUB_ENV
+
+      - name: Organize files
+        if: env.COMPILE_STATUS == success
+        run: |
+          cd openwrt/bin/targets/*/*
+          rm -rf packages
+          echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+
+      - name: Package with ophub
+        if: env.COMPILE_STATUS == success
+        uses: ophub/amlogic-s9xxx-openwrt@main
+        with:
+          openwrt_path: openwrt/bin/targets/*/*/*.tar.gz
+          openwrt_board: s905d
+          openwrt_kernel: 6.6.y
+          auto_kernel: true
+          kernel_repo: ophub/kernel
+
+      - name: Upload firmware to release
+        if: env.COMPILE_STATUS == success
+        uses: ncipollo/release-action@v1
+        with:
+          tag: v${{ github.run_number }}
+          name: "N1 OpenWrt Build #${{ github.run_number }}"
+          body: |
+            ## N1 自编译固件
+            - 基础：ImmortalWrt (fw4/nftables)
+            - 主题：Argon (LEDE 风格)
+            - 代理：PassWall + OpenClash + Xray + sing-box
+            - 加速：BBR + Flow Offloading + irqbalance
+            - 默认IP：192.168.2.254
+            - 默认密码：password
+          artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
+          allowUpdates: true
+          token: ${{ secrets.GITHUB_TOKEN }}
